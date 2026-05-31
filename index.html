@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ElementType — 속성 타자 게임</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #13131c;
+    --bg3: #1c1c2a;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8e8f0;
+    --text2: #8888a0;
+    --text3: #55556a;
+
+    --fire: #e8622a;
+    --fire-bg: rgba(232,98,42,0.12);
+    --fire-glow: rgba(232,98,42,0.3);
+
+    --water: #3ab8e8;
+    --water-bg: rgba(58,184,232,0.12);
+    --water-glow: rgba(58,184,232,0.3);
+
+    --electric: #f5d228;
+    --electric-bg: rgba(245,210,40,0.12);
+    --electric-glow: rgba(245,210,40,0.3);
+
+    --ice: #80d4f8;
+    --ice-bg: rgba(128,212,248,0.12);
+    --ice-glow: rgba(128,212,248,0.3);
+
+    --poison: #a855f7;
+    --poison-bg: rgba(168,85,247,0.12);
+    --poison-glow: rgba(168,85,247,0.3);
+
+    --hp-green: #22c55e;
+    --hp-yellow: #eab308;
+    --hp-red: #ef4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #game-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    position: relative;
+  }
+
+  /* ── Header HUD ── */
+  #hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  #hud-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--electric);
+  }
+
+  #hud-stats {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 12px;
+  }
+
+  .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text2);
+  }
+
+  .stat-item span { color: var(--text); font-weight: 700; font-family: 'JetBrains Mono', monospace;}
+
+  #wave-label {
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+  }
+
+  #speed-badge {
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border2);
+    color: var(--text3);
+    background: transparent;
+    letter-spacing: 1px;
+    transition: all 0.4s ease;
+  }
+
+  /* ── Battle Stage ── */
+  #stage {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, #0a0a14 0%, #0d0d1a 60%, #111120 100%);
+  }
+
+  /* Danger Line */
+  #danger-line {
+    position: absolute;
+    left: 0;          
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgba(239, 68, 68, 0.35);
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  #danger-line::before {
+    content: '⚠';
+    position: absolute;
+    top: calc(60% - 100px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: rgba(239, 68, 68, 0.5);
+  }
+
+  #danger-line.danger-flash {
+    background: rgba(239, 68, 68, 0.85);
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.6);
+  }
+
+  /* Ground */
+  #ground {
+    position: absolute;
+    top: 60%;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: var(--bg3);
+    border-top: 1px solid var(--border2);
+  }
+
+  /* Ground details */
+  #ground::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+  }
+
+  /* Player */
+  #player {
+    position: absolute;
+    top: calc(60% - 60px);
+    left: 60px;
+    width: 40px;
+    height: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #player-hat {
+    width: 0;
+    height: 0;
+    border-left: 12px solid transparent;
+    border-right: 12px solid transparent;
+    border-bottom: 20px solid #4a90d9;
+    position: relative;
+    top: 4px;
+  }
+
+  #player-body {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #f0f0f0;
+    border: 2px solid #ddd;
+    position: relative;
+    z-index: 1;
+  }
+
+  #player-robe {
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-bottom: 28px solid #4a90d9;
+    margin-top: -4px;
+  }
+
+  #player-wand {
+    position: absolute;
+    right: -8px;
+    top: 26px;
+    width: 28px;
+    height: 3px;
+    background: #8B6914;
+    transform: rotate(-30deg);
+    transform-origin: left center;
+  }
+
+  #player-wand::after {
+    content: '★';
+    position: absolute;
+    right: -8px;
+    top: -8px;
+    font-size: 12px;
+    color: var(--electric);
+  }
+
+  /* Enemies */
+  .enemy {
+    position: absolute;
+    top: calc(60% - 80px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: default;
+  }
+
+  .enemy-body {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    position: relative;
+    transition: transform 0.1s;
+  }
+
+  .enemy-hp-bar {
+    width: 60px;
+    height: 5px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .enemy-hp-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+    background: var(--hp-green);
+  }
+
+  .enemy-status-icons {
+    display: flex;
+    gap: 3px;
+    min-height: 14px;
+  }
+
+  .status-icon {
+    font-size: 10px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .status-wet { background: var(--water-bg); color: var(--water); border: 1px solid var(--water); }
+  .status-burn { background: var(--fire-bg); color: var(--fire); border: 1px solid var(--fire); }
+  .status-freeze { background: var(--ice-bg); color: var(--ice); border: 1px solid var(--ice); }
+  .status-shock { background: var(--electric-bg); color: var(--electric); border: 1px solid var(--electric); }
+  .status-poison { background: var(--poison-bg); color: var(--poison); border: 1px solid var(--poison); }
+
+  /* Word Queue Panel */
+  #word-panel {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  #word-queue-list {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .word-queue-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 14px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    transition: all 0.2s;
+    flex: 1;
+    min-width: 0;
+    cursor: default;
+  }
+
+  .word-queue-item.current {
+    border-color: currentColor;
+    background: rgba(255,255,255,0.06);
+    flex: 1.8;
+    transform: translateY(-3px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+
+  .word-queue-item.current .wq-word {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .wq-element-emoji {
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .wq-word {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    color: var(--text2);
+    width: 100%;
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .wq-dmg {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* ── Element Legend ── */
+  #legend-container {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  .legend-section {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.02);
+    border-radius: 6px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  .legend-title {
+    font-weight: 700;
+    color: var(--text2);
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+
+  .legend-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .legend-table td {
+    padding: 3px 0;
+    vertical-align: middle;
+  }
+
+  .legend-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    margin-right: 6px;
+  }
+
+  .badge-fire { background: var(--fire-bg); color: var(--fire); border: 1px solid var(--fire); }
+  .badge-water { background: var(--water-bg); color: var(--water); border: 1px solid var(--water); }
+  .badge-electric { background: var(--electric-bg); color: var(--electric); border: 1px solid var(--electric); }
+  .badge-ice { background: var(--ice-bg); color: var(--ice); border: 1px solid var(--ice); }
+  .badge-poison { background: var(--poison-bg); color: var(--poison); border: 1px solid var(--poison); }
+  .badge-reaction { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--border2); }
+
+  .reaction-formula {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+  }
+
+  .reaction-effect {
+    color: #ef4444;
+    font-weight: 500;
+    text-align: right;
+  }
+
+  /* ── Bottom Panel ── */
+  #bottom-panel {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    padding: 12px 20px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  #input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  #current-element-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    min-width: 90px;
+    justify-content: center;
+    transition: all 0.3s;
+  }
+
+  #word-input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    padding: 8px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  #word-input:focus {
+    border-color: rgba(255,255,255,0.3);
+  }
+
+  #word-input.correct {
+    border-color: #22c55e;
+    background: rgba(34,197,94,0.08);
+  }
+
+  #word-input.wrong {
+    border-color: #ef4444;
+    background: rgba(239,68,68,0.08);
+    animation: shake 0.2s ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  #info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+
+  #info-message {
+    color: var(--text2);
+    min-height: 16px;
+    transition: color 0.3s;
+    flex: 1;
+  }
+
+  #info-message.combo { color: var(--electric); font-family: 'JetBrains Mono', monospace; }
+  .info-reaction { color: #f97316; font-weight: 700; }
+
+  #interaction-hint {
+    font-size: 11px;
+    color: var(--text3);
+    text-align: right;
+  }
+
+  /* ── Damage Floating Text ── */
+  .damage-float {
+    position: absolute;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 18px;
+    pointer-events: none;
+    z-index: 100;
+    animation: floatUp 1.2s ease-out forwards;
+    white-space: nowrap;
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    20% { opacity: 1; transform: translateY(-10px) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
+  }
+
+  .damage-float.reaction {
+    font-size: 22px;
+    animation: floatUpBig 1.4s ease-out forwards;
+  }
+
+  @keyframes floatUpBig {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    15% { opacity: 1; transform: translateY(-5px) scale(1.4); }
+    100% { opacity: 0; transform: translateY(-80px) scale(0.7); }
+  }
+
+  /* ── Spell Projectile ── */
+  .projectile {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 50;
+    animation: projectileFly 0.4s ease-in forwards;
+  }
+
+  @keyframes projectileFly {
+    0% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.3); }
+  }
+
+  /* ── Overlay ── */
+  #overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(10,10,15,0.85);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  #overlay.show { display: flex; }
+
+  #overlay-box {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 40px 60px;
+    text-align: center;
+    max-width: 400px;
+  }
+
+  #overlay-title {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  #overlay-score {
+    font-size: 14px;
+    color: var(--text2);
+    margin-bottom: 24px;
+    line-height: 1.8;
+  }
+
+  #overlay-btn {
+    background: var(--electric);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 32px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: opacity 0.2s;
+  }
+
+  #overlay-btn:hover { opacity: 0.85; }
+
+  /* ── UML Panel ── */
+  #uml-toggle {
+    position: absolute;
+    bottom: 8px;
+    right: 16px;
+    font-size: 11px;
+    color: var(--text3);
+    cursor: pointer;
+    text-decoration: underline;
+    z-index: 20;
+  }
+
+  #uml-panel {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(10,10,15,0.92);
+    z-index: 150;
+    padding: 30px;
+    overflow-y: auto;
+    backdrop-filter: blur(4px);
+  }
+
+  #uml-panel.show { display: block; }
+
+  #uml-close {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text2);
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+
+  #uml-close:hover { color: var(--text); }
+
+  .uml-section { margin-bottom: 28px; }
+
+  .uml-section-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text3);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .uml-class-box {
+    border: 1px solid;
+    border-radius: 6px;
+    overflow: hidden;
+    display: inline-block;
+    margin: 4px;
+    min-width: 130px;
+    vertical-align: top;
+  }
+
+  .uml-class-header {
+    padding: 6px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .uml-class-body {
+    padding: 6px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text2);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    line-height: 1.8;
+  }
+
+  .uml-abstract {
+    font-style: italic;
+    font-size: 9px;
+    color: var(--text3);
+    text-align: center;
+    padding: 2px;
+  }
+
+  .uml-arrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    color: var(--text3);
+    display: inline-block;
+    margin: 12px 8px;
+    vertical-align: middle;
+  }
+
+  .uml-interaction-box {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+  }
+
+  .uml-interaction-box strong { color: var(--text); }
+
+  /* Stars background */
+  #stars {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .star {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    background: white;
+    border-radius: 50%;
+    opacity: 0.3;
+  }
+
+  /* HP fill colors */
+  .hp-high { background: var(--hp-green); }
+  .hp-mid { background: var(--hp-yellow); }
+  .hp-low { background: var(--hp-red); }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- HUD (한글화 반영) -->
+  <div id="hud">
+    <div id="hud-title">ELEMENT TYPE</div>
+    <div id="hud-stats">
+      <div class="stat-item">점수 <span id="score-val">0</span></div>
+      <div class="stat-item">콤보 <span id="combo-val">0</span></div>
+      <div class="stat-item">입력 단어 <span id="words-val">0</span></div>
+      <div class="stat-item">현재 타수(KPM) <span id="kpm-val">0</span></div>
+      <div id="speed-badge">대기 중</div>
+    </div>
+    <div id="wave-label">웨이브 <span id="wave-num">1</span></div>
+  </div>
+
+  <!-- Stage -->
+  <div id="stage">
+    <div id="stars"></div>
+    <div id="player">
+      <div id="player-hat"></div>
+      <div id="player-body"></div>
+      <div id="player-robe"></div>
+      <div id="player-wand"></div>
+    </div>
+    <div id="danger-line"></div>
+    <div id="enemy-container" style="position:absolute;inset:0;pointer-events:none;"></div>
+    <div id="ground"></div>
+
+    <!-- Overlay -->
+    <div id="overlay">
+      <div id="overlay-box">
+        <div id="overlay-title"></div>
+        <div id="overlay-score"></div>
+        <button id="overlay-btn" onclick="startGame()">시작하기</button>
+      </div>
+    </div>
+
+    <!-- UML Panel -->
+    <div id="uml-panel">
+      <span id="uml-close" onclick="toggleUML()">[ 닫기 ]</span>
+      <div style="max-width: 700px; margin: 0 auto;">
+        <div style="font-size: 18px; font-weight: 700; color: var(--electric); margin-bottom: 24px; letter-spacing: 2px;">클래스 계층 구조 및 OOP 설계</div>
+        <div class="uml-section">
+          <div class="uml-section-title">ADT → Base → Concrete Classes</div>
+          <div>
+            <div class="uml-class-box" style="border-color: var(--text3);">
+              <div class="uml-class-header" style="background: rgba(255,255,255,0.04); color: var(--text);">«interface»<br>WordADT</div>
+              <div class="uml-abstract">추상 데이터 타입</div>
+              <div class="uml-class-body">
+                + getText(): string<br>
+                + getElement(): Element<br>
+                + getBaseDamage(): int<br>
+                + applyEffect(Enemy): void<br>
+                + getDisplayColor(): string
+              </div>
+            </div>
+            <span class="uml-arrow">▼</span>
+            <div class="uml-class-box" style="border-color: var(--text2);">
+              <div class="uml-class-header" style="background: rgba(255,255,255,0.06); color: var(--text);">Word</div>
+              <div class="uml-abstract">기본 클래스</div>
+              <div class="uml-class-body">
+                # text: string<br>
+                # element: Element<br>
+                # baseDamage: int<br>
+                ──────────────<br>
+                + getText(): string<br>
+                + getElement(): Element<br>
+                + getBaseDamage(): int<br>
+                + applyEffect(Enemy)<br>
+                └ <i>abstract — 상속 오버라이드</i>
+              </div>
+            </div>
+            <span class="uml-arrow">▼</span>
+            <div style="display: inline-block; vertical-align: middle;">
+              <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                <div class="uml-class-box" style="border-color: var(--fire);">
+                  <div class="uml-class-header" style="background: var(--fire-bg); color: var(--fire);">FireWord</div>
+                  <div class="uml-class-body" style="color: var(--fire);">dmg: 20<br>→ 화상(burn)</div>
+                </div>
+                <div class="uml-class-box" style="border-color: var(--water);">
+                  <div class="uml-class-header" style="background: var(--water-bg); color: var(--water);">WaterWord</div>
+                  <div class="uml-class-body" style="color: var(--water);">dmg: 15<br>→ 젖음(wet)</div>
+                </div>
+                <div class="uml-class-box" style="border-color: var(--electric);">
+                  <div class="uml-class-header" style="background: var(--electric-bg); color: var(--electric);">ElectricWord</div>
+                  <div class="uml-class-body" style="color: var(--electric);">dmg: 18<br>→ 감전(shock)</div>
+                </div>
+                <div class="uml-class-box" style="border-color: var(--ice);">
+                  <div class="uml-class-header" style="background: var(--ice-bg); color: var(--ice);">IceWord</div>
+                  <div class="uml-class-body" style="color: var(--ice);">dmg: 16<br>→ 빙결(freeze)</div>
+                </div>
+                <div class="uml-class-box" style="border-color: var(--poison);">
+                  <div class="uml-class-header" style="background: var(--poison-bg); color: var(--poison);">PoisonWord</div>
+                  <div class="uml-class-body" style="color: var(--poison);">dmg: 12<br>→ 중독(poison)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Word Queue Panel -->
+  <div id="word-panel">
+    <div id="legend-container">
+      <div class="legend-section">
+        <div class="legend-title">기본 속성 효과 (상태 이상 부여)</div>
+        <table class="legend-table">
+          <tr><td><span class="legend-badge badge-fire">🔥 화염</span></td><td style="color:var(--fire)">지속 화상 피해 (2초마다 -8 HP)</td></tr>
+          <tr><td><span class="legend-badge badge-water">💧 젖음</span></td><td style="color:var(--water)">습기 부여 (전기/얼음 연계의 매개체)</td></tr>
+          <tr><td><span class="legend-badge badge-electric">⚡ 감전</span></td><td style="color:var(--electric)">강력한 일시 피해 상태 부여</td></tr>
+          <tr><td><span class="legend-badge badge-ice">❄️ 빙결</span></td><td style="color:var(--ice)">적 이동 속도 완벽 정지 (이동 불가)</td></tr>
+          <tr><td><span class="legend-badge badge-poison">☠️ 중독</span></td><td style="color:var(--poison)">치명적인 지속 독 피해 (1.5초마다 -5 HP)</td></tr>
+        </table>
+      </div>
+      <div class="legend-section">
+        <div class="legend-title">원소 상호작용 (Elemental Reactions)</div>
+        <table class="legend-table">
+          <tr><td><span class="legend-badge badge-reaction">💧 + ⚡</span></td><td class="reaction-formula"><span style="color:var(--water)">젖음</span> 적 + <span style="color:var(--electric)">전기</span> 공격</td><td class="reaction-effect" style="color:#f5d228">감전 폭발 (×2.5)</td></tr>
+          <tr><td><span class="legend-badge badge-reaction">☠️ + 🔥</span></td><td class="reaction-formula"><span style="color:var(--poison)">중독</span> 적 + <span style="color:var(--fire)">화염</span> 공격</td><td class="reaction-effect" style="color:#fb923c">독소 폭발 (×2.2)</td></tr>
+          <tr><td><span class="legend-badge badge-reaction">❄️ + ⚡</span></td><td class="reaction-formula"><span style="color:var(--ice)">빙결</span> 적 + <span style="color:var(--electric)">전기</span> 공격</td><td class="reaction-effect" style="color:#67e8f9">빙쇄 파괴 (×2.0)</td></tr>
+          <tr><td><span class="legend-badge badge-reaction">🔥 + ❄️</span></td><td class="reaction-formula"><span style="color:var(--fire)">화상</span> 적 + <span style="color:var(--ice)">얼음</span> 공격</td><td class="reaction-effect" style="color:#a78bfa">증발 파열 (×1.8)</td></tr>
+          <tr><td><span class="legend-badge badge-reaction">💧 + ❄️</span></td><td class="reaction-formula"><span style="color:var(--water)">젖음</span> 적 + <span style="color:var(--ice)">얼음</span> 공격</td><td class="reaction-effect" style="color:#b0e8ff">빙결 전환 (×1.3)</td></tr>
+        </table>
+      </div>
+    </div>
+    <div id="word-queue-list"></div>
+  </div>
+
+  <!-- Bottom Input Panel -->
+  <div id="bottom-panel">
+    <div id="input-row">
+      <div id="current-element-badge">-</div>
+      <input type="text" id="word-input" placeholder="단어를 입력하세요..." autocomplete="off" spellcheck="false">
+    </div>
+    <div id="info-row">
+      <div id="info-message">게임을 시작하세요</div>
+      <div id="interaction-hint"></div>
+    </div>
+  </div>
+
+  <div id="uml-toggle" onclick="toggleUML()">[ OOP 구조 보기 ]</div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// OOP Class Hierarchy
+// ══════════════════════════════════════════════════════
+class WordADT {
+  getText() { throw new Error('abstract'); }
+  getElement() { throw new Error('abstract'); }
+  getBaseDamage() { throw new Error('abstract'); }
+  applyEffect(enemy) { throw new Error('abstract'); }
+  getDisplayColor() { throw new Error('abstract'); }
+}
+
+class Word extends WordADT {
+  constructor(text, element, baseDamage) {
+    super();
+    this.text = text;
+    this.element = element;
+    this.baseDamage = baseDamage;
+  }
+  getText() { return this.text; }
+  getElement() { return this.element; }
+  getBaseDamage() { return this.baseDamage; }
+  applyEffect(enemy) { }
+  getDisplayColor() { return '#888'; }
+}
+
+class FireWord extends Word {
+  constructor(text) { super(text, 'fire', 20); }
+  applyEffect(enemy) { enemy.addStatus('burn'); }
+  getDisplayColor() { return '#e8622a'; }
+}
+class WaterWord extends Word {
+  constructor(text) { super(text, 'water', 15); }
+  applyEffect(enemy) { enemy.addStatus('wet'); }
+  getDisplayColor() { return '#3ab8e8'; }
+}
+class ElectricWord extends Word {
+  constructor(text) { super(text, 'electric', 18); }
+  applyEffect(enemy) { enemy.addStatus('shock'); }
+  getDisplayColor() { return '#f5d228'; }
+}
+class IceWord extends Word {
+  constructor(text) { super(text, 'ice', 16); }
+  applyEffect(enemy) { enemy.addStatus('freeze'); }
+  getDisplayColor() { return '#80d4f8'; }
+}
+class PoisonWord extends Word {
+  constructor(text) { super(text, 'poison', 12); }
+  applyEffect(enemy) { enemy.addStatus('poison'); }
+  getDisplayColor() { return '#a855f7'; }
+}
+
+const WORD_CLASSES = { fire: FireWord, water: WaterWord, electric: ElectricWord, ice: IceWord, poison: PoisonWord };
+
+class WordPriorityQueue {
+  constructor() {
+    this.queue = [];
+    this.recentCounts = { fire: 0, water: 0, electric: 0, ice: 0, poison: 0 };
+    this.DECAY = 0.7;
+  }
+  push(word) {
+    const priority = Math.random() * 10 - this.recentCounts[word.getElement()] * 5;
+    this.queue.push({ word, priority });
+    this.queue.sort((a, b) => b.priority - a.priority);
+  }
+  pop() {
+    if (this.queue.length === 0) return null;
+    const item = this.queue.shift();
+    const el = item.word.getElement();
+    this.recentCounts[el] = (this.recentCounts[el] || 0) + 1;
+    for (const k in this.recentCounts) { this.recentCounts[k] *= this.DECAY; }
+    return item.word;
+  }
+  peek(n = 5) { return this.queue.slice(0, n).map(i => i.word); }
+  get size() { return this.queue.length; }
+}
+
+class Enemy {
+  constructor(id, hp, speed, emoji) {
+    this.id = id;
+    this.hp = hp;
+    this.maxHp = hp;
+    this.speed = speed;
+    this.emoji = emoji;
+    this.x = window.innerWidth + 20;
+    this.statuses = new Set();
+    this.statusTimers = {};
+    this.el = null;
+    this.dead = false;
+    this.poisonTick = 0;
+  }
+  addStatus(status) {
+    this.statuses.add(status);
+    clearTimeout(this.statusTimers[status]);
+    const duration = status === 'poison' ? 8000 : status === 'burn' ? 6000 : 5000;
+    this.statusTimers[status] = setTimeout(() => {
+      this.statuses.delete(status);
+      this.renderStatuses();
+    }, duration);
+  }
+  hasStatus(s) { return this.statuses.has(s); }
+  removeStatus(s) {
+    this.statuses.delete(s);
+    clearTimeout(this.statusTimers[s]);
+  }
+  takeDamage(dmg) {
+    this.hp = Math.max(0, this.hp - dmg);
+    if (this.hp <= 0) this.dead = true;
+    this.renderHP();
+  }
+  renderHP() {
+    if (!this.el) return;
+    const fill = this.el.querySelector('.enemy-hp-fill');
+    const pct = Math.max(0, this.hp / this.maxHp * 100);
+    fill.style.width = pct + '%';
+    if (pct > 50) fill.className = 'enemy-hp-fill hp-high';
+    else if (pct > 25) fill.className = 'enemy-hp-fill hp-mid';
+    else fill.className = 'enemy-hp-fill hp-low';
+  }
+  renderStatuses() {
+    if (!this.el) return;
+    const container = this.el.querySelector('.enemy-status-icons');
+    container.innerHTML = '';
+    const statusMap = { wet: '💧', burn: '🔥', shock: '⚡', freeze: '❄', poison: '☠' };
+    const classMap = { wet: 'status-wet', burn: 'status-burn', shock: 'status-shock', freeze: 'status-freeze', poison: 'status-poison' };
+    for (const s of this.statuses) {
+      const span = document.createElement('span');
+      span.className = 'status-icon ' + (classMap[s] || '');
+      span.textContent = statusMap[s] || s;
+      container.appendChild(span);
+    }
+  }
+}
+
+const REACTIONS = [
+  { trigger: 'wet', catalyst: 'electric', name: '감전 폭발', multiplier: 2.5, color: '#f5d228', remove: 'wet' },
+  { trigger: 'burn', catalyst: 'ice', name: '파열 증발', multiplier: 1.8, color: '#a78bfa', remove: 'burn' },
+  { trigger: 'freeze', catalyst: 'ice', name: '연장 빙결', multiplier: 1.0, color: '#80d4f8', remove: null },
+  { trigger: 'freeze', catalyst: 'electric', name: '파쇄', multiplier: 2.0, color: '#67e8f9', remove: 'freeze' },
+  { trigger: 'wet', catalyst: 'ice', name: '빙결 전환', multiplier: 1.3, color: '#b0e8ff', remove: 'wet' },
+  { trigger: 'poison', catalyst: 'fire', name: '독 폭발', multiplier: 2.2, color: '#fb923c', remove: 'poison' },
+];
+
+function checkReaction(enemy, wordElement) {
+  for (const r of REACTIONS) {
+    if (enemy && enemy.hasStatus(r.trigger) && r.catalyst === wordElement) {
+      if (r.remove) enemy.removeStatus(r.remove);
+      return r;
+    }
+  }
+  return null;
+}
+
+const WORD_DATA = {
+  fire:     ['flame','burn','lava','torch','blaze','ember','heat','solar','inferno','volcano','scorch','ignite','kindle','spark','flare','smolder','forge','furnace','pyre','char'],
+  water:    ['wave','rain','ocean','river','flood','stream','cloud','mist','drizzle','torrent','liquid','aqua','ripple','surge','flow','cascade','puddle','damp','soak','splash'],
+  electric: ['bolt','volt','spark','shock','amp','surge','thunder','pulse','charge','circuit','zap','flash','power','current','grid','arc','laser','signal','static','buzz'],
+  ice:      ['frost','snow','cold','sleet','hail','frozen','crystal','arctic','chill','glacier','blizzard','icicle','freeze','polar','tundra','permafrost','slick','numb','rigid','brittle'],
+  poison:   ['venom','toxic','blight','plague','virus','smog','noxious','rust','decay','acid','rot','mold','fume','hazard','corrupt','wilt','fester','seep','taint','infect'],
+};
+
+function makeWordInstance(text, element) {
+  const Cls = WORD_CLASSES[element];
+  return new Cls(text);
+}
+
+function refillQueue(pq, wave) {
+  const allTexts = Object.values(WORD_DATA).flat();
+  const elements = Object.keys(WORD_DATA);
+  for (let i = allTexts.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [allTexts[i], allTexts[j]] = [allTexts[j], allTexts[i]];
+  }
+  const take = Math.min(30 + wave * 5, allTexts.length);
+  for (let i = 0; i < take; i++) {
+    const el = elements[Math.floor(Math.random() * elements.length)];
+    pq.push(makeWordInstance(allTexts[i], el));
+  }
+}
+
+// Game State
+let enemies = [];
+let wordQueue = null;       
+let visibleWords = [];      
+let matchedIndex = -1;      
+let score = 0;
+let combo = 0;
+let wordsTyped = 0;
+let wave = 1;
+let gameRunning = false;
+let animationId = null;
+let enemyIdCounter = 0;
+let spawnTimer = 0;
+let SPAWN_INTERVAL = 4000;
+let lastTime = null;
+
+// 난이도 조절 변수
+let keystrokeCount = 0;        
+let currentKPM = 0;            
+let speedMultiplier = 1.0;     
+let kpmInterval = null;        
+
+const VISIBLE_SLOTS = 6;
+const ENEMY_EMOJIS = ['👻', '💀', '🤖', '👾', '🧟', '🦹'];
+const ENEMY_COLORS = ['#e57373', '#ba68c8', '#4fc3f7', '#81c784', '#ffb74d', '#f06292'];
+
+const stageEl = document.getElementById('stage');
+const enemyContainer = document.getElementById('enemy-container');
+const wordInput = document.getElementById('word-input');
+const infoMessage = document.getElementById('info-message');
+const interactionHint = document.getElementById('interaction-hint');
+const currentElementBadge = document.getElementById('current-element-badge');
+
+const ELEMENT_COLORS = { fire: 'var(--fire)', water: 'var(--water)', electric: 'var(--electric)', ice: 'var(--ice)', poison: 'var(--poison)' };
+const ELEMENT_BG = { fire: 'var(--fire-bg)', water: 'var(--water-bg)', electric: 'var(--electric-bg)', ice: 'var(--ice-bg)', poison: 'var(--poison-bg)' };
+const ELEMENT_NAMES = { fire: '🔥 화염', water: '💧 물', electric: '⚡ 전기', ice: '❄ 얼음', poison: '☠ 독' };
+
+function createStars() {
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 70 + '%';
+    s.style.opacity = (Math.random() * 0.4 + 0.1).toFixed(2);
+    const sz = Math.random() < 0.3 ? 2 : 1;
+    s.style.width = sz + 'px'; s.style.height = sz + 'px';
+    starsEl.appendChild(s);
+  }
+}
+
+function spawnEnemy() {
+  const id = ++enemyIdCounter;
+  const wave_mult = 1 + (wave - 1) * 0.15;
+  const hp = Math.round((60 + Math.random() * 40) * wave_mult);
+  const speed = (25 + Math.random() * 15 + (wave - 1) * 3);
+  const emoji = ENEMY_EMOJIS[Math.floor(Math.random() * ENEMY_EMOJIS.length)];
+  const color = ENEMY_COLORS[Math.floor(Math.random() * ENEMY_COLORS.length)];
+
+  const enemy = new Enemy(id, hp, speed, emoji);
+  enemies.push(enemy);
+
+  const stageWidth = stageEl.offsetWidth;
+  enemy.x = stageWidth + 60 + Math.random() * 100;
+
+  const el = document.createElement('div');
+  el.className = 'enemy';
+  el.id = 'enemy-' + id;
+  el.style.left = enemy.x + 'px';
+  el.innerHTML = `
+    <div class="enemy-status-icons"></div>
+    <div class="enemy-hp-bar"><div class="enemy-hp-fill hp-high" style="width:100%"></div></div>
+    <div class="enemy-body" style="border-color:${color}; background: ${color}22;">
+      <span style="font-size:22px">${emoji}</span>
+    </div>
+  `;
+  enemy.el = el;
+  enemyContainer.appendChild(el);
+}
+
+function removeEnemy(enemy) {
+  if (enemy.el) {
+    enemy.el.style.transition = 'opacity 0.3s, transform 0.3s';
+    enemy.el.style.opacity = '0';
+    enemy.el.style.transform = 'scale(0.5) translateY(-20px)';
+    setTimeout(() => { if (enemy.el) enemy.el.remove(); }, 350);
+  }
+  enemies = enemies.filter(e => e.id !== enemy.id);
+}
+
+function pullWord() {
+  if (wordQueue.size < 10) refillQueue(wordQueue, wave);
+  return wordQueue.pop();
+}
+
+function initVisibleWords() {
+  visibleWords = [];
+  for (let i = 0; i < VISIBLE_SLOTS; i++) { visibleWords.push(pullWord()); }
+}
+
+function replaceSlot(index) { visibleWords[index] = pullWord(); }
+
+// 🌟 [핵심 변경] 플레이어에 가장 가까운(x 좌표가 가장 작은 / 가장 왼쪽) 적 반환 로직
+function getFrontEnemy() {
+  if (enemies.length === 0) return null;
+  // x축 기준으로 정렬하여 가장 왼쪽에 위치한 생존 개체를 반환
+  const aliveEnemies = enemies.filter(e => !e.dead);
+  if (aliveEnemies.length === 0) return null;
+  aliveEnemies.sort((a, b) => a.x - b.x);
+  return aliveEnemies[0];
+}
+
+function updateBadge() {
+  const word = matchedIndex >= 0 ? visibleWords[matchedIndex] : null;
+  if (!word) {
+    currentElementBadge.textContent = '입력 중...';
+    currentElementBadge.style.color = 'var(--text3)';
+    currentElementBadge.style.borderColor = 'var(--border)';
+    currentElementBadge.style.background = 'transparent';
+    interactionHint.innerHTML = '';
+    return;
+  }
+  const el = word.getElement();
+  currentElementBadge.textContent = ELEMENT_NAMES[el] || el;
+  currentElementBadge.style.color = ELEMENT_COLORS[el];
+  currentElementBadge.style.borderColor = ELEMENT_COLORS[el];
+  currentElementBadge.style.background = ELEMENT_BG[el];
+
+  const front = getFrontEnemy(); // 가장 가까운 적 추적
+  if (front) {
+    const reaction = checkReaction(front, el);
+    if (reaction) {
+      interactionHint.innerHTML = `⚡ <span style="color:${reaction.color}">${reaction.name} ×${reaction.multiplier}</span>`;
+      return;
+    }
+  }
+  interactionHint.innerHTML = '';
+}
+
+const ELEMENT_EMOJI = { fire: '🔥', water: '💧', electric: '⚡', ice: '❄️', poison: '☠️' };
+function getElementEmoji(el) { return ELEMENT_EMOJI[el] || '●'; }
+
+function renderWordQueuePanel() {
+  const list = document.getElementById('word-queue-list');
+  list.innerHTML = '';
+  const typed = wordInput.value.trim().toLowerCase();
+
+  visibleWords.forEach((w, i) => {
+    const el = w.getElement();
+    const text = w.getText();
+    const isMatched = i === matchedIndex;
+
+    const div = document.createElement('div');
+    div.className = 'word-queue-item' + (isMatched ? ' current' : '');
+    if (isMatched) {
+      div.style.borderColor = ELEMENT_COLORS[el];
+      div.style.background = ELEMENT_BG[el];
+    }
+
+    let wordDisplay;
+    if (isMatched && typed.length > 0) {
+      const matched = text.slice(0, typed.length);
+      const rest = text.slice(typed.length);
+      wordDisplay = `<span style="color:${ELEMENT_COLORS[el]}">${matched}</span>${rest}`;
+    } else {
+      wordDisplay = text;
+    }
+
+    div.innerHTML = `
+      <div class="wq-element-emoji">${getElementEmoji(el)}</div>
+      <div class="wq-word">${wordDisplay}</div>
+      <div class="wq-dmg">-${w.getBaseDamage()}</div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+wordInput.addEventListener('input', (e) => {
+  if (!gameRunning) return;
+  keystrokeCount++;
+  const typed = e.target.value.trim().toLowerCase();
+
+  if (typed === '') {
+    matchedIndex = -1;
+    updateBadge();
+    renderWordQueuePanel();
+    return;
+  }
+
+  if (matchedIndex >= 0) {
+    const lockedWord = visibleWords[matchedIndex];
+    const target = lockedWord.getText().toLowerCase();
+    if (typed === target) { handleCorrectWord(matchedIndex); return; }
+    if (target.startsWith(typed)) { renderWordQueuePanel(); return; }
+    matchedIndex = -1;
+  }
+
+  let newMatch = -1;
+  for (let i = 0; i < visibleWords.length; i++) {
+    const target = visibleWords[i].getText().toLowerCase();
+    if (target.startsWith(typed)) {
+      if (typed === target) { handleCorrectWord(i); return; }
+      if (newMatch === -1) newMatch = i;
+    }
+  }
+
+  matchedIndex = newMatch;
+  if (newMatch === -1 && typed.length > 0) {
+    wordInput.classList.add('wrong');
+    setTimeout(() => wordInput.classList.remove('wrong'), 300);
+  }
+  updateBadge();
+  renderWordQueuePanel();
+});
+
+function handleCorrectWord(slotIndex) {
+  const word = visibleWords[slotIndex];
+  const element = word.getElement();
+  const baseDmg = word.getBaseDamage();
+
+  wordInput.classList.add('correct');
+  setTimeout(() => { wordInput.value = ''; wordInput.classList.remove('correct'); }, 150);
+
+  wordsTyped++; combo++; matchedIndex = -1;
+  const comboMultiplier = 1 + Math.floor(combo / 5) * 0.2;
+
+  // 🌟 [핵심 변경] 무조건 가장 왼쪽에 위치한 플레이어와 가까운 적을 조준 및 타격
+  const front = getFrontEnemy(); 
+  if (front) {
+    const reaction = checkReaction(front, element);
+    let totalDmg = Math.round(baseDmg * comboMultiplier);
+    let dmgColor = word.getDisplayColor();
+
+    if (reaction) {
+      totalDmg = Math.round(totalDmg * reaction.multiplier);
+      dmgColor = reaction.color;
+      showDamageFloat(front, `-${totalDmg}`, dmgColor, true);
+      showInfoMessage(`${reaction.name}! ×${reaction.multiplier} 피해`, 'combo');
+    } else {
+      showDamageFloat(front, `-${totalDmg}`, dmgColor, false);
+      if (combo >= 3) showInfoMessage(`콤보 ×${combo}! (+${Math.round((comboMultiplier - 1) * 100)}%)`, 'combo');
+      else showInfoMessage(`${ELEMENT_NAMES[element]} 공격!`);
+    }
+
+    front.takeDamage(totalDmg);
+    word.applyEffect(front);
+    front.renderStatuses();
+    fireProjectile(element, front);
+    score += totalDmg * Math.ceil(combo / 5);
+    if (front.dead) { score += 50; removeEnemy(front); }
+  } else {
+    showInfoMessage(`${ELEMENT_NAMES[element]} — 공격할 적이 없습니다`);
+  }
+
+  updateHUD();
+  replaceSlot(slotIndex);
+  updateBadge();
+  renderWordQueuePanel();
+}
+
+function showInfoMessage(msg, cls = '') {
+  infoMessage.textContent = msg;
+  infoMessage.className = cls ? cls : '';
+}
+
+function showDamageFloat(enemy, text, color, big) {
+  if (!enemy.el) return;
+  const rect = enemy.el.getBoundingClientRect();
+  const stageRect = stageEl.getBoundingClientRect();
+  const div = document.createElement('div');
+  div.className = 'damage-float' + (big ? ' reaction' : '');
+  div.style.color = color;
+  div.style.left = (rect.left - stageRect.left + rect.width / 2) + 'px';
+  div.style.top = (rect.top - stageRect.top - 10) + 'px';
+  div.textContent = text;
+  stageEl.appendChild(div);
+  setTimeout(() => div.remove(), 1400);
+}
+
+function fireProjectile(element, enemy) {
+  if (!enemy.el) return;
+  const playerRect = document.getElementById('player').getBoundingClientRect();
+  const enemyRect = enemy.el.getBoundingClientRect();
+  const stageRect = stageEl.getBoundingClientRect();
+
+  const proj = document.createElement('div');
+  proj.className = 'projectile';
+  const colors = { fire: '#e8622a', water: '#3ab8e8', electric: '#f5d228', ice: '#80d4f8', poison: '#a855f7' };
+  proj.style.background = colors[element] || '#fff';
+  proj.style.boxShadow = `0 0 8px ${colors[element] || '#fff'}`;
+
+  const startX = playerRect.right - stageRect.left;
+  const startY = playerRect.top + playerRect.height / 2 - stageRect.top;
+  const endX = enemyRect.left - stageRect.left + enemyRect.width / 2;
+  const endY = enemyRect.top - stageRect.top + enemyRect.height / 2;
+
+  proj.style.left = startX + 'px'; proj.style.top = startY + 'px';
+  stageEl.appendChild(proj);
+
+  const dx = endX - startX, dy = endY - startY;
+  const dur = 300; const start = performance.now();
+
+  function animProj(t) {
+    const prog = Math.min((t - start) / dur, 1);
+    proj.style.left = (startX + dx * prog) + 'px';
+    proj.style.top = (startY + dy * prog) + 'px';
+    if (prog < 1) requestAnimationFrame(animProj);
+    else proj.remove();
+  }
+  requestAnimationFrame(animProj);
+}
+
+// 🌟 [핵심 변경] 타수 기반 속도 증가 곡선 완화 (난이도 하향 및 한글 배지화)
+function updateKPMDisplay() {
+  document.getElementById('kpm-val').textContent = currentKPM;
+  const badge = document.getElementById('speed-badge');
+  let label, color, bg;
+  
+  if (currentKPM < 60) { label = '여유'; color = 'var(--text3)'; bg = 'transparent'; }
+  else if (currentKPM < 160) { label = '보통'; color = 'var(--electric)'; bg = 'rgba(245,210,40,0.1)'; }
+  else if (currentKPM < 280) { label = '속도 증가! 🔥'; color = 'var(--fire)'; bg = 'rgba(232,98,42,0.1)'; }
+  else { label = '폭주! ⚡'; color = '#e879f9'; bg = 'rgba(232,121,249,0.15)'; }
+  
+  badge.textContent = `${label} (배율 ×${speedMultiplier.toFixed(1)})`;
+  badge.style.color = color; badge.style.background = bg; badge.style.borderColor = color;
+}
+
+function updateHUD() {
+  document.getElementById('score-val').textContent = score;
+  document.getElementById('combo-val').textContent = combo;
+  document.getElementById('words-val').textContent = wordsTyped;
+  document.getElementById('wave-num').textContent = wave;
+}
+
+function gameLoop(timestamp) {
+  if (!gameRunning) return;
+  if (!lastTime) lastTime = timestamp;
+  const dt = (timestamp - lastTime) / 1000;
+  lastTime = timestamp;
+
+  const playerEl = document.getElementById('player');
+  const stageRect = stageEl.getBoundingClientRect();
+  const playerRect = playerEl.getBoundingClientRect();
+  const DANGER_X = playerRect.right - stageRect.left + 10;
+  document.getElementById('danger-line').style.left = DANGER_X + 'px';
+
+  spawnTimer += dt * 1000;
+  if (spawnTimer >= SPAWN_INTERVAL) {
+    spawnTimer = 0;
+    if (enemies.length < 5 + wave) spawnEnemy();
+  }
+
+  let gameOver = false;
+  document.getElementById('danger-line').classList.remove('danger-flash');
+  
+  for (const enemy of enemies) {
+    if (enemy.dead) continue;
+    if (!enemy.hasStatus('freeze')) { enemy.x -= enemy.speed * speedMultiplier * dt; }
+    if (enemy.el) { enemy.el.style.left = enemy.x + 'px'; }
+
+    if (enemy.hasStatus('poison')) {
+      enemy.poisonTick = (enemy.poisonTick || 0) + dt;
+      if (enemy.poisonTick >= 1.5) {
+        enemy.poisonTick = 0; const poisonDmg = 5; enemy.takeDamage(poisonDmg);
+        showDamageFloat(enemy, `-${poisonDmg}`, '#a855f7', false);
+        if (enemy.dead) removeEnemy(enemy);
+      }
+    }
+
+    if (enemy.hasStatus('burn')) {
+      if (!enemy.burnTick) enemy.burnTick = 0;
+      enemy.burnTick += dt;
+      if (enemy.burnTick >= 2) {
+        enemy.burnTick = 0; const burnDmg = 8; enemy.takeDamage(burnDmg);
+        showDamageFloat(enemy, `-${burnDmg}`, '#e8622a', false);
+        if (enemy.dead) removeEnemy(enemy);
+      }
+    }
+
+    if (enemy.x < DANGER_X + 160) { document.getElementById('danger-line').classList.add('danger-flash'); }
+    if (enemy.x < DANGER_X) { gameOver = true; }
+  }
+
+  updateHUD();
+
+  if (wordsTyped > 0 && wordsTyped % 15 === 0 && wave < 10) {
+    const expectedWave = Math.floor(wordsTyped / 15) + 1;
+    if (expectedWave > wave) { wave = expectedWave; SPAWN_INTERVAL = Math.max(1500, 4000 - (wave - 1) * 250); }
+  }
+
+  if (gameOver) { endGame(); return; }
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  enemies.forEach(e => { if (e.el) e.el.remove(); }); enemies = [];
+  score = 0; combo = 0; wordsTyped = 0; wave = 1; spawnTimer = 0; lastTime = null; SPAWN_INTERVAL = 4000;
+  keystrokeCount = 0; currentKPM = 0; speedMultiplier = 1.0; gameRunning = true;
+
+  wordQueue = new WordPriorityQueue(); refillQueue(wordQueue, 1);
+  matchedIndex = -1; initVisibleWords(); updateBadge(); renderWordQueuePanel(); updateHUD();
+
+  spawnEnemy();
+  setTimeout(() => { if (gameRunning) spawnEnemy(); }, 2000);
+
+  document.getElementById('overlay').classList.remove('show');
+  wordInput.focus();
+
+  if (kpmInterval) clearInterval(kpmInterval);
+  kpmInterval = setInterval(() => {
+    if (!gameRunning) { clearInterval(kpmInterval); return; }
+    currentKPM = keystrokeCount * 60; keystrokeCount = 0;
+    // 🌟 [난이도 수정] 배율 상승 계수를 낮춰 난이도를 하향 조정 (기존 대비 속도 가중치 절반)
+    speedMultiplier = 1.0 + Math.min(currentKPM / 400, 1.0); 
+    updateKPMDisplay();
+  }, 1000);
+
+  showInfoMessage('단어를 입력해서 가장 가까운 적을 처치하세요!');
+  if (animationId) cancelAnimationFrame(animationId);
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  gameRunning = false;
+  if (animationId) cancelAnimationFrame(animationId);
+  if (kpmInterval) { clearInterval(kpmInterval); kpmInterval = null; }
+
+  const overlay = document.getElementById('overlay');
+  document.getElementById('overlay-title').textContent = '💀 게임 오버';
+  document.getElementById('overlay-title').style.color = '#ef4444';
+  document.getElementById('overlay-score').innerHTML =
+    `최종 점수: <strong>${score}</strong><br>타이핑 단어: ${wordsTyped}개<br>도달 웨이브: ${wave}`;
+  document.getElementById('overlay-btn').textContent = '다시 도전';
+  overlay.classList.add('show');
+}
+
+function showStartScreen() {
+  const overlay = document.getElementById('overlay');
+  document.getElementById('overlay-title').textContent = 'ELEMENT TYPE';
+  document.getElementById('overlay-title').style.color = 'var(--electric)';
+  document.getElementById('overlay-score').innerHTML =
+    `속성 단어를 입력해 적을 처치하세요<br>가장 왼쪽에 붙은 위험한 적을 먼저 공격합니다.<br><br><span style="font-size:11px;color:var(--text3)">매칭되는 단어가 있으면 자동으로 조준됩니다.</span>`;
+  document.getElementById('overlay-btn').textContent = '게임 시작';
+  overlay.classList.add('show');
+}
+
+function toggleUML() { document.getElementById('uml-panel').classList.toggle('show'); }
+
+wordInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { wordInput.value = ''; matchedIndex = -1; combo = 0; updateBadge(); renderWordQueuePanel(); updateHUD(); }
+  if (e.key === 'Enter' && !gameRunning) startGame();
+});
+
+stageEl.addEventListener('click', () => { if (gameRunning) wordInput.focus(); });
+
+createStars();
+showStartScreen();
+</script>
+</body>
+</html>
